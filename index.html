@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+	<meta charset="utf-8">
+	<title>My First Web Map</title>
+	<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+	<link rel="stylesheet" href="style.css">
+    <style>
+        #map-loader {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #f7f9fb;
+            z-index: 9999;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: sans-serif;
+            font-size: 18px;
+            font-weight: bold;
+            color: #1a73e8;
+            transition: opacity 0.5s ease;
+        }
+
+        #map-style-selector {
+            position: absolute;
+            top: 10px;      
+            right: 55px;    
+            z-index: 10;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 4px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
+            display: flex;
+            flex-direction: column; 
+            gap: 4px;
+        }
+        
+        .style-btn {
+            background: #f1f3f4;
+            border: 1px solid #ccc;
+            padding: 6px 10px;
+            font-size: 16px; 
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .style-btn.active {
+            background: #1a73e8;
+            color: white;
+            border-color: #1a73e8;
+        }
+
+        .style-btn:hover:not(.active) {
+            background: #e8eaed;
+        }
+
+        .select-container {
+            display: flex;
+            align-items: center;
+            margin-bottom: 5px; 
+            width: 100%;
+        }
+
+        .select-container select {
+            width: 100% !important;
+            margin-bottom: 0 !important;
+        }
+
+        #swapButton {
+            display: block !important;
+            margin: -5px auto -15px auto !important; 
+            padding-right: 0 !important; 
+            background: transparent !important; 
+            background-color: transparent !important;
+            border: none !important;             
+            outline: none !important;            
+            box-shadow: none !important;
+            -webkit-appearance: none !important; 
+            appearance: none !important;         
+            font-size: 28px !important;          
+            cursor: pointer !important;
+            transition: transform 0.2s ease !important;
+            line-height: 1 !important;
+            width: fit-content !important; 
+            height: auto !important;
+            border-radius: 0 !important;
+            -webkit-tap-highlight-color: transparent !important;
+        }
+
+        #swapButton:hover {
+            transform: scale(1.2) !important;    
+            background: transparent !important;
+            background-color: transparent !important;
+        }
+
+        #swapButton:active {
+            transform: scale(0.95) !important;
+            background: transparent !important;
+            background-color: transparent !important;
+        }
+
+        #toLabel {
+            margin-top: -25px !important;
+            margin-bottom: 2px !important;
+            display: block;
+            font-weight: bold;
+        }
+
+        .info-row {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            margin-bottom: 12px;
+        }
+
+        .info-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #888;
+            font-weight: bold;
+        }
+
+        .info-value {
+            font-size: 14px;
+            color: #222;
+            font-weight: 500;
+        }
+
+        .badge-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: 4px;
+        }
+
+        .badge {
+            background: #f1f3f4;
+            color: #3c4043;
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .badge.green {
+            background: #e6fcf5;
+            color: #0ca678;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="map-loader">Preparing flight data...</div>
+
+    <div id="map-style-selector">
+        <button id="btn-default" class="style-btn active">🗺</button>
+        <button id="btn-satellite" class="style-btn">🛰</button>
+    </div>
+
+    <div id="sidebar">
+        <h2>Flight Search</h2>
+
+        <label>From</label>
+        <div class="select-container">
+            <select id="fromAirport">
+                <option value="">Loading...</option>
+            </select>
+        </div>
+
+        <button id="swapButton" title="Swap Airports">🔁</button>
+
+        <label id="toLabel">To</label>
+        <div class="select-container">
+            <select id="toAirport">
+                <option value="">Select departure first</option>
+            </select>
+        </div>
+
+        <button id="flyButton">Fly</button>
+        
+        <div id="sidebarDistance" style="margin-top: 20px; font-weight: bold; text-align: center;"></div>
+    </div>
+
+    <div id="airportInfo" style="display: none;">
+        <button id="closeInfoBtn">&times;</button> 
+        <div id="infoContent"></div>
+    </div>
+
+    <div id="map"></div>
+
+	<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+
+	<script>
+        const loadingMessages = [
+            "Please fasten your seatbelts. We are preparing for takeoff! ✈️",
+            "Speeding down the runway... Loading map! 🛫",
+            "Boarding in progress. Thank you for your patience... 🎫",
+            "Preparing for a brand new journey... 🎒",
+            "Where to? Searching for your destinations... ✨",
+            "Your journey starts here. Please wait a moment... 🧳",
+            "Establishing contact with air traffic control... 📡",
+            "Calculating the optimal flight path... 📐",
+            "Syncing with global aviation networks... 🌐",
+            "Radar active. Scanning for nearby airports... 🛰️",
+            "Folding paper airplanes... Please wait a moment! ✈️",
+            "Oops, the map blew away in the wind! Picking it up... 💨",
+            "Preparing in-flight meals... just kidding, loading map! 🍱",
+            "Stamping your passport... 🛂"
+        ];
+
+        const randomMessage = loadingMessages[Math.floor(Math.random() * loadingMessages.length)];
+        document.getElementById("map-loader").textContent = randomMessage;
+
+        const csvURL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQJ9MyrIIlMy6IgGE4JFd9_FbLOcVh0Fnv48xuti23rBDlEyCu1m9MDRlyeMK3RRTEnfnMvZPZ7Bjya/pub?output=csv";
+        const DEFAULT_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
+        
+        const SATELLITE_STYLE = {
+            version: 8,
+            sources: {
+                'satellite': {
+                    type: 'raster',
+                    tiles: [
+                        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+                    ],
+                    tileSize: 256,
+                    attribution: 'Tiles &copy; Esri'
+                }
+            },
+            layers: [
+                {
+                    id: 'satellite-layer',
+                    type: 'raster',
+                    source: 'satellite',
+                    minzoom: 0,
+                    maxzoom: 19
+                }
+            ]
+        };
+
+		const map = new maplibregl.Map({
+            container: 'map',
+            style: DEFAULT_STYLE,
+            center: [65, 20],  
+            zoom: 1.15         
+        });
+
+		map.addControl(new maplibregl.NavigationControl());
+
+        let airports = {};
+        let locations = [];
+        let routeCoordinates = [];
+        let airportCodes = [];
+        let markers = []; 
+
+        function getFlagEmoji(code) {
+            if (!code) return "❓";
+            const c = code.toUpperCase().trim();
+            if (["ICN", "GMP", "PUS", "CJU"].includes(c)) return "🇰🇷";
+            if (["NRT", "HND", "KIX", "FUK", "NGO"].includes(c)) return "🇯🇵";
+            if (c === "SIN") return "🇸🇬";
+            if (c === "DOH") return "🇶🇦";
+            if (c === "HKG") return "🇭🇰";
+            if (c === "CDG") return "🇫🇷";
+            if (c === "FCO") return "🇮🇹";
+            if (c === "MUC") return "🇩🇪";
+            if (c === "ZRH") return "🇨🇭";
+            if (c === "DXB") return "🇦🇪";
+            if (c === "HEL") return "🇫🇮";
+            if (c === "YVR") return "🇨🇦";
+            if (c === "IST") return "🇹🇷";
+            if (c === "VIE") return "🇦🇹";
+            if (c === "MEL") return "🇦🇺";
+            if (c === "CPH") return "🇩🇰";
+            if (c === "AMS") return "🇳🇱";
+            if (c === "BAH") return "🇧🇭";
+            if (c === "LHR") return "🇬🇧";
+            if (["JFK", "LAX"].includes(c)) return "🇺🇸"; 
+            if (c === "PEK") return "🇨🇳"; 
+            if (c === "MAD") return "🇪🇸"; 
+            if (c === "SYD") return "🇦🇺"; 
+            if (c === "BKK") return "🇹🇭"; 
+            if (c === "HAN") return "🇻🇳";
+            if (c === "TPE") return "🇹🇼"; 
+            if (c === "KUL") return "🇲🇾";
+            
+            return "🏳️";
+        }
+
+        function getCountryName(code) {
+            const countryNames = {
+                "ICN": "South Korea", "GMP": "South Korea", "PUS": "South Korea", "CJU": "South Korea",
+                "NRT": "Japan", "HND": "Japan", "KIX": "Japan", "FUK": "Japan", "NGO": "Japan",
+                "SIN": "Singapore", "DOH": "Qatar", "HKG": "Hong Kong", "CDG": "France",
+                "FCO": "Italy", "MUC": "Germany", "ZRH": "Switzerland", "DXB": "United Arab Emirates",
+                "HEL": "Finland", "YVR": "Canada", "IST": "Turkey", "VIE": "Austria",
+                "MEL": "Australia", "SYD": "Australia", "CPH": "Denmark", "AMS": "Netherlands",
+                "BAH": "Bahrain", "LHR": "United Kingdom", "JFK": "United States", "LAX": "United States",
+                "PEK": "China", "MAD": "Spain", "BKK": "Thailand", "HAN": "Vietnam",
+                "TPE": "Taiwan", "KUL": "Malaysia"
+            };
+            return countryNames[code.toUpperCase().trim()] || "Unknown";
+        }
+
+        function getContinent(code) {
+            const c = code.toUpperCase().trim();
+            if (["ICN", "GMP", "PUS", "CJU", "NRT", "HND", "KIX", "FUK", "NGO", "SIN", "HKG", "DXB", "DOH", "PEK", "SYD", "MEL", "BKK", "HAN", "TPE", "KUL"].includes(c)) {
+                return "Asia & Oceania";
+            }
+            if (["CDG", "FCO", "MUC", "ZRH", "HEL", "IST", "VIE", "CPH", "AMS", "BAH", "LHR", "MAD"].includes(c)) {
+                return "Europe";
+            }
+            if (["JFK", "LAX", "YVR"].includes(c)) {
+                return "Americas";
+            }
+            return "Others";
+        }
+
+        function csvToArray(text) {
+            const lines = text.trim().split(/\r?\n/);
+            if (lines.length === 0) return [];
+
+            const headerMap = {
+                "name": "name",
+                "lat": "lat",
+                "lng": "lng",
+                "city": "city",
+                "terminals": "terminals",
+                "passengers": "passengers",
+                "transit": "transit",
+                "facilities": "facilities",
+                "空港コード": "code",
+                "routes": "routes"
+            };
+
+            const rawHeaders = splitCSVLine(lines[0]);
+            const headers = rawHeaders.map(h => {
+                const clean = h.trim().replace(/^["']|["']$/g, "");
+                return headerMap[clean] || headerMap[clean.toLowerCase()] || clean.toLowerCase();
+            });
+
+            return lines.slice(1).map(line => {
+                const values = splitCSVLine(line);
+                const row = {};
+                headers.forEach((header, index) => {
+                    let val = values[index] || "";
+                    row[header] = val.trim().replace(/^["']|["']$/g, "");
+                });
+                return row;
+            });
+        }
+
+        function splitCSVLine(line) {
+            const result = [];
+            let current = "";
+            let inQuotes = false;
+            for (let i = 0; i < line.length; i++) {
+                const char = line[i];
+                if (char === '"') {
+                    inQuotes = !inQuotes;
+                    current += char;
+                } else if (char === ',' && !inQuotes) {
+                    result.push(current);
+                    current = "";
+                } else {
+                    current += char;
+                }
+            }
+            result.push(current);
+            return result;
+        }
+
+        function calculateDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+            return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+        }
+
+        function updateToAirportDropdown(targetToValue = "") {
+            const fromSelect = document.getElementById("fromAirport");
+            const toSelect = document.getElementById("toAirport");
+            const selectedFrom = fromSelect.value;
+
+            toSelect.innerHTML = "";
+
+            if (!selectedFrom || !airports[selectedFrom]) {
+                const opt = document.createElement("option");
+                opt.value = "";
+                opt.textContent = "Select departure first";
+                toSelect.appendChild(opt);
+                return;
+            }
+
+            const defaultOpt = document.createElement("option");
+            defaultOpt.value = "";
+            defaultOpt.textContent = "Select destination airport";
+            toSelect.appendChild(defaultOpt);
+
+            const availableRoutes = airports[selectedFrom].routes 
+                ? airports[selectedFrom].routes.toUpperCase().split(",").map(r => r.trim()) 
+                : [];
+
+            const groupedToAirports = {
+                "Asia & Oceania": [],
+                "Europe": [],
+                "Americas": [],
+                "Others": []
+            };
+
+            let hasRoutes = false;
+
+            airportCodes.forEach(code => {
+                if (availableRoutes.includes(code) && code !== selectedFrom) {
+                    const continent = getContinent(code);
+                    groupedToAirports[continent].push(code);
+                    hasRoutes = true;
+                }
+            });
+
+            if (!hasRoutes) {
+                toSelect.innerHTML = "";
+                const opt = document.createElement("option");
+                opt.value = "";
+                opt.textContent = "No available routes";
+                toSelect.appendChild(opt);
+            } else {
+                for (const [continent, codes] of Object.entries(groupedToAirports)) {
+                    if (codes.length === 0) continue;
+
+                    const optGroup = document.createElement("optgroup");
+                    optGroup.label = continent;
+
+                    codes.forEach(code => {
+                        const optionTo = document.createElement("option");
+                        optionTo.value = code;
+                        const flag = getFlagEmoji(code);
+                        optionTo.textContent = `${flag} ${airports[code].name} (${code})`;
+                        optGroup.appendChild(optionTo);
+                    });
+
+                    toSelect.appendChild(optGroup);
+                }
+
+                if (targetToValue && availableRoutes.includes(targetToValue)) {
+                    toSelect.value = targetToValue;
+                } else {
+                    toSelect.value = "";
+                }
+            }
+
+            updateDistance();
+        }
+
+        function updateDistance() {
+            const from = document.getElementById("fromAirport").value;
+            const to = document.getElementById("toAirport").value;
+            
+            if (!from || !to || !airports[from] || !airports[to]) {
+                document.getElementById("sidebarDistance").innerHTML = "";
+                return;
+            }
+
+            const distance = calculateDistance(airports[from].lat, airports[from].lng, airports[to].lat, airports[to].lng);
+            document.getElementById("sidebarDistance").innerHTML = `
+                ${from} → ${to}<br>
+                Distance : ${Math.round(distance)} km<br>
+                Flight Time : ${(distance / 800).toFixed(1)} hours
+            `;
+        }
+
+        function initRouteSourceAndLayer() {
+            if (map.getLayer("route")) map.removeLayer("route");
+            if (map.getSource("route")) map.removeSource("route");
+
+            map.addSource("route", {
+                type: "geojson",
+                data: {
+                    type: "FeatureCollection",
+                    features: []
+                }
+            });
+
+            const satelliteLayerExists = map.getLayer("satellite-layer");
+            const lineColor = satelliteLayerExists ? "#ff3b30" : "#1a73e8";
+
+            map.addLayer({
+                id: "route", 
+                type: "line", 
+                source: "route",
+                layout: { 
+                    "line-join": "round", 
+                    "line-cap": "round" 
+                },
+                paint: { 
+                    "line-color": lineColor, 
+                    "line-width": 5
+                }
+            }); 
+        }
+
+        function renderMarkers() {
+            markers.forEach(m => m.remove());
+            markers = [];
+
+            locations.forEach(locData => {
+                const airportElement = document.createElement("div");
+                airportElement.innerHTML = "✈️";
+                airportElement.style.fontSize = "25px";
+                airportElement.style.cursor = "pointer";
+
+                airportElement.addEventListener("click", () => {
+                    const infoDiv = document.getElementById("airportInfo");
+                    const infoContent = document.getElementById("infoContent");
+                    
+                    const flag = getFlagEmoji(locData.description);
+                    const country = getCountryName(locData.description);
+                    const continent = getContinent(locData.description);
+
+                    const transitList = locData.transit ? locData.transit.split('/') : [];
+                    const facilitiesList = locData.facilities ? locData.facilities.split(',') : [];
+
+                    infoContent.innerHTML = `
+                        <div style="text-align: center; margin-bottom: 15px; background: #f4f6f9; padding: 12px 8px; border-radius: 8px; border: 1px solid #eef1f6;">
+                            <div style="font-size: 24px; margin-bottom: 4px; line-height: 1;">${flag}</div>
+                            <div style="font-size: 17px; font-weight: 800; color: #111; line-height: 1.3; padding: 0 5px;">
+                                ${locData.name}
+                            </div>
+                            <div style="margin-top: 8px; display: flex; justify-content: center; gap: 6px;">
+                                <span class="badge" style="background: #1a73e8; color: white; padding: 2px 6px; font-size: 11px;">${locData.description}</span>
+                                <span class="badge" style="background: #e8eaed; color: #5f6368; padding: 2px 6px; font-size: 11px;">📍 ${continent}</span>
+                            </div>
+                        </div>
+
+                        <div class="info-row">
+                            <span class="info-label">📍 Country</span>
+                            <span class="info-value">${country}</span>
+                        </div>
+
+                        <div class="info-row">
+                            <span class="info-label">🏙 City</span>
+                            <span class="info-value">${locData.city || "N/A"}</span>
+                        </div>
+
+                        <div class="info-row">
+                            <span class="info-label">🏢 Terminals</span>
+                            <span class="info-value">${locData.terminals || "N/A"}</span>
+                        </div>
+
+                        <div class="info-row">
+                            <span class="info-label">👥 Annual Passengers</span>
+                            <span class="info-value">${locData.passengers || "N/A"}</span>
+                        </div>
+
+                        <div class="info-row">
+                            <span class="info-label">🚆 Transportation</span>
+                            <div class="badge-container">
+                                ${transitList.map(t => `<span class="badge" style="font-size: 11px; padding: 2px 6px;">${t.trim()}</span>`).join('')}
+                            </div>
+                        </div>
+
+                        <div class="info-row">
+                            <span class="info-label">📶 Facilities</span>
+                            <div class="badge-container">
+                                ${facilitiesList.map(f => `<span class="badge green" style="font-size: 11px; padding: 2px 6px;">${f.trim()}</span>`).join('')}
+                            </div>
+                        </div>
+                    `;
+                    infoDiv.style.display = "block"; 
+                });
+
+                const m = new maplibregl.Marker({ element: airportElement }).setLngLat([locData.lng, locData.lat]).addTo(map);
+                markers.push(m);
+            });
+        }
+
+        function loadAirportData() {
+            fetch(csvURL)
+                .then(response => response.text())
+                .then(csv => {
+                    const places = csvToArray(csv);
+                    airportCodes = [];
+                    locations = [];
+                    airports = {};
+
+                    places.forEach(place => {
+                        const lat = Number(place.lat);
+                        const lng = Number(place.lng);
+                        const code = (place.code || "").toUpperCase().trim();
+
+                        if (!lat || !lng || !code) return; 
+
+                        airports[code] = { 
+                            name: place.name || code, 
+                            lng: lng, 
+                            lat: lat, 
+                            routes: place.routes || "" 
+                        };
+                        airportCodes.push(code);
+
+                        const locData = {
+                            lng: lng, lat: lat, name: place.name || code,
+                            description: code,
+                            routes: place.routes || "",
+                            city: place.city || "N/A",
+                            terminals: place.terminals || "N/A",
+                            passengers: place.passengers || "N/A",
+                            transit: place.transit || "",
+                            facilities: place.facilities || ""
+                        };
+                        locations.push(locData);
+                    });
+
+                    const countryNames = {
+                        "ICN": "South Korea", "GMP": "South Korea", "PUS": "South Korea", "CJU": "South Korea",
+                        "NRT": "Japan", "HND": "Japan", "KIX": "Japan", "FUK": "Japan", "NGO": "Japan",
+                        "SIN": "Singapore",
+                        "DOH": "Qatar",
+                        "HKG": "Hong Kong",
+                        "CDG": "France",
+                        "FCO": "Italy",
+                        "MUC": "Germany",
+                        "ZRH": "Switzerland",
+                        "DXB": "United Arab Emirates",
+                        "HEL": "Finland",
+                        "YVR": "Canada",
+                        "IST": "Turkey",
+                        "VIE": "Austria",
+                        "MEL": "Australia", "SYD": "Australia",
+                        "CPH": "Denmark",
+                        "AMS": "Netherlands",
+                        "BAH": "Bahrain",
+                        "LHR": "United Kingdom",
+                        "JFK": "United States", "LAX": "United States",
+                        "PEK": "China",
+                        "MAD": "Spain",
+                        "BKK": "Thailand",
+                        "HAN": "Vietnam",
+                        "TPE": "Taiwan",
+                        "KUL": "Malaysia"
+                    };
+
+                    airportCodes.sort((a, b) => {
+                        const countryA = countryNames[a] || "ZZZ";
+                        const countryB = countryNames[b] || "ZZZ";
+
+                        if (countryA !== countryB) {
+                            return countryA.localeCompare(countryB);
+                        }
+                        const nameA = airports[a].name;
+                        const nameB = airports[b].name;
+                        return nameA.localeCompare(nameB);
+                    });
+
+                    const fromSelect = document.getElementById("fromAirport");
+                    fromSelect.innerHTML = "";
+
+                    const defaultFromOpt = document.createElement("option");
+                    defaultFromOpt.value = "";
+                    defaultFromOpt.textContent = "Select departure airport";
+                    fromSelect.appendChild(defaultFromOpt);
+
+                    const groupedAirports = {
+                        "Asia & Oceania": [],
+                        "Europe": [],
+                        "Americas": [],
+                        "Others": []
+                    };
+
+                    airportCodes.forEach(code => {
+                        const continent = getContinent(code);
+                        groupedAirports[continent].push(code);
+                    });
+
+                    for (const [continent, codes] of Object.entries(groupedAirports)) {
+                        if (codes.length === 0) continue;
+
+                        const optGroup = document.createElement("optgroup");
+                        optGroup.label = continent;
+
+                        codes.forEach(code => {
+                            const optionFrom = document.createElement("option");
+                            optionFrom.value = code;
+                            const flag = getFlagEmoji(code);
+                            optionFrom.textContent = `${flag} ${airports[code].name} (${code})`;
+                            optGroup.appendChild(optionFrom);
+                        });
+
+                        fromSelect.appendChild(optGroup);
+                    }
+
+                    fromSelect.value = "";
+                    updateToAirportDropdown();
+                    renderMarkers();
+
+                    if (locations.length > 0) {
+                        const bounds = new maplibregl.LngLatBounds();
+                        locations.forEach(loc => {
+                            bounds.extend([loc.lng, loc.lat]);
+                        });
+                        
+                        map.fitBounds(bounds, {
+                            padding: { top: 80, bottom: 80, left: 380, right: 60 },
+                            maxZoom: 6,
+                            animate: false
+                        });
+
+                        const loader = document.getElementById("map-loader");
+                        if (loader) {
+                            loader.style.opacity = "0";
+                            setTimeout(() => {
+                                loader.style.display = "none";
+                            }, 500); 
+                        }
+                    }
+                })
+                .catch(err => {
+                    console.error("Failed to load Google Sheet:", err);
+                    const loader = document.getElementById("map-loader");
+                    if (loader) loader.style.display = "none";
+                });
+        }
+
+        map.on("load", () => {
+            initRouteSourceAndLayer();
+            loadAirportData();
+        });
+
+        map.on('idle', () => {
+            initRouteSourceAndLayer();
+        });
+
+        map.on('style.load', () => {
+            renderMarkers();
+        });
+
+        document.getElementById("fromAirport").addEventListener("change", () => {
+            const from = document.getElementById("fromAirport").value;
+            if (airports[from]) {
+                map.flyTo({
+                    center: [airports[from].lng, airports[from].lat],
+                    zoom: 5.5, 
+                    speed: 0.8,
+                    essential: true
+                });
+            }
+            updateToAirportDropdown();
+        });
+
+        document.getElementById("toAirport").addEventListener("change", () => {
+            updateDistance();
+        });
+
+        document.getElementById("swapButton").addEventListener("click", () => {
+            const fromSelect = document.getElementById("fromAirport");
+            const toSelect = document.getElementById("toAirport");
+            
+            const currentFrom = fromSelect.value;
+            const currentTo = toSelect.value;
+
+            if (!currentFrom || !currentTo) return;
+
+            fromSelect.value = currentTo;
+            updateToAirportDropdown(currentFrom);
+            
+            map.flyTo({
+                center: [airports[currentTo].lng, airports[currentTo].lat],
+                zoom: 5.5,
+                speed: 0.8,
+                essential: true
+            });
+        });
+
+        document.getElementById("btn-default").addEventListener("click", () => {
+            document.getElementById("btn-default").classList.add("active");
+            document.getElementById("btn-satellite").classList.remove("active");
+            map.setStyle(DEFAULT_STYLE);
+        });
+
+        document.getElementById("btn-satellite").addEventListener("click", () => {
+            document.getElementById("btn-satellite").classList.add("active");
+            document.getElementById("btn-default").classList.remove("active");
+            map.setStyle(SATELLITE_STYLE);
+        });
+
+        document.getElementById("flyButton").addEventListener("click", () => {
+            map.stop();
+            const from = document.getElementById("fromAirport").value;
+            const to = document.getElementById("toAirport").value;
+            
+            if(!from || !to || from === to) {
+                alert("Please select valid departure and destination airports!");
+                return;
+            }
+            if(!airports[from] || !airports[to]) return;
+
+            const startLng = airports[from].lng;
+            const startLat = airports[from].lat;
+            const endLng = airports[to].lng;
+            const endLat = airports[to].lat;
+
+            const totalDistance = calculateDistance(startLat, startLng, endLat, endLng);
+            const isCrossingAntimeridian = Math.abs(endLng - startLng) > 180;
+
+            let fitStartLng = startLng;
+            let fitEndLng = endLng;
+
+            if (isCrossingAntimeridian) {
+                if (endLng - startLng > 180) {
+                    fitEndLng -= 360;
+                } else if (endLng - startLng < -180) {
+                    fitEndLng += 360;
+                }
+            }
+
+            const bounds = new maplibregl.LngLatBounds();
+            bounds.extend([fitStartLng, startLat]);
+            bounds.extend([fitEndLng, endLat]);
+
+            let progress = 0;
+            let durationSec = 1.5; 
+            if (totalDistance > 1000) {
+                durationSec = 1.5 + Math.min(2.0, (totalDistance - 1000) / 4000);
+            }
+            
+            const steps = Math.max(10, Math.round((durationSec * 1000) / 30));     
+            const progressStep = 1 / steps;              
+
+            const fullPath = [];
+            for (let i = 0; i <= steps; i++) {
+                const t = i / steps;
+                const lat = startLat + (endLat - startLat) * t + Math.sin(t * Math.PI) * Math.max(0.3, totalDistance / 2000);
+                
+                let lng;
+                if (isCrossingAntimeridian) {
+                    let adjustedEndLng = endLng;
+                    if (endLng - startLng > 180) {
+                        adjustedEndLng -= 360;
+                    } else if (endLng - startLng < -180) {
+                        adjustedEndLng += 360;
+                    }
+                    lng = startLng + (adjustedEndLng - startLng) * t;
+                } else {
+                    lng = startLng + (endLng - startLng) * t;
+                }
+                fullPath.push([lng, lat]);
+            }
+
+            map.once('moveend', () => {
+                const animation = setInterval(() => {
+                    progress += progressStep; 
+                    if (progress > 1) progress = 1;
+                    
+                    const remainingDistance = Math.max(0, (totalDistance * (1 - progress)).toFixed(1));
+                    document.getElementById("sidebarDistance").innerHTML = `
+                        ${from} → ${to}<br>
+                        Remaining : ${Math.round(remainingDistance)} km<br>
+                        ETA : ${(remainingDistance / 800).toFixed(1)} hours
+                    `;
+
+                    const currentStepIndex = Math.round(progress * steps);
+                    const partialPath = fullPath.slice(0, currentStepIndex + 1);
+
+                    const routeSource = map.getSource("route");
+                    if (routeSource) {
+                        routeSource.setData({ 
+                            type: "FeatureCollection", 
+                            features: [{
+                                type: "Feature",
+                                geometry: {
+                                    type: "LineString",
+                                    coordinates: partialPath
+                                }
+                            }]
+                        });
+                    }
+
+                    if (progress >= 1) {
+                        clearInterval(animation);
+                        
+                        setTimeout(() => {
+                            const routeSource = map.getSource("route");
+                            if (routeSource) {
+                                routeSource.setData({
+                                    type: "FeatureCollection",
+                                    features: []
+                                });
+                            }
+                         
+                            map.flyTo({ 
+                                center: [airports[from].lng, airports[from].lat], 
+                                zoom: 5.5, 
+                                speed: 0.8, 
+                                essential: true 
+                            });
+                            updateDistance();
+                        }, 800);
+                    }
+                }, 30);
+            });
+
+            map.fitBounds(bounds, {
+                padding: { top: 120, bottom: 120, left: 340, right: 140 },
+                maxZoom: 6,
+                duration: 1200,
+                essential: true
+            });
+        });
+
+        document.getElementById("closeInfoBtn").addEventListener("click", () => {
+            document.getElementById("airportInfo").style.display = "none";
+        });
+	</script>
+
+</body>
+</html>
