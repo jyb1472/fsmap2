@@ -156,6 +156,69 @@
             background: #e6fcf5;
             color: #0ca678;
         }
+
+        /* ===== 선택된 공항 마커 강조 스타일 ===== */
+        .airport-marker {
+            font-size: 25px;
+            cursor: pointer;
+            transition: filter 0.2s ease;
+        }
+
+        .airport-marker.selected {
+            font-size: 34px;
+            z-index: 20;
+        }
+
+        .airport-marker.selected-from {
+            filter: drop-shadow(0 0 6px rgba(26, 115, 232, 0.95));
+        }
+
+        .airport-marker.selected-to {
+            filter: drop-shadow(0 0 6px rgba(234, 67, 53, 0.95));
+        }
+
+        /* 마커 뒤에 퍼지는 펄스 링 */
+        .airport-marker.selected::before,
+        .airport-marker.selected::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 20px;
+            height: 20px;
+            margin-top: -10px;
+            margin-left: -10px;
+            border-radius: 50%;
+            z-index: -1;
+            animation: markerPulseRing 1.6s ease-out infinite;
+        }
+
+        .airport-marker.selected::after {
+            animation-delay: 0.8s;
+        }
+
+        .airport-marker.selected-from::before,
+        .airport-marker.selected-from::after {
+            background: rgba(26, 115, 232, 0.35);
+            box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.5);
+        }
+
+        .airport-marker.selected-to::before,
+        .airport-marker.selected-to::after {
+            background: rgba(234, 67, 53, 0.35);
+            box-shadow: 0 0 0 2px rgba(234, 67, 53, 0.5);
+        }
+
+        @keyframes markerPulseRing {
+            0% {
+                transform: scale(1);
+                opacity: 0.9;
+            }
+            100% {
+                transform: scale(3.2);
+                opacity: 0;
+            }
+        }
     </style>
 </head>
 
@@ -521,17 +584,17 @@
 
             locations.forEach(locData => {
                 const airportElement = document.createElement("div");
-                
+                airportElement.classList.add("airport-marker");
+
                 if (locData.description === selectedFrom) {
                     airportElement.innerHTML = "🛫";
+                    airportElement.classList.add("selected", "selected-from");
                 } else if (locData.description === selectedTo) {
                     airportElement.innerHTML = "🛬";
+                    airportElement.classList.add("selected", "selected-to");
                 } else {
                     airportElement.innerHTML = "✈️";
                 }
-
-                airportElement.style.fontSize = "25px";
-                airportElement.style.cursor = "pointer";
 
                 airportElement.addEventListener("click", () => {
                     const infoDiv = document.getElementById("airportInfo");
