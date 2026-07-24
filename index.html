@@ -400,6 +400,7 @@
                 opt.value = "";
                 opt.textContent = "Select departure first";
                 toSelect.appendChild(opt);
+                renderMarkers();
                 return;
             }
 
@@ -461,6 +462,7 @@
             }
 
             updateDistance();
+            renderMarkers();
         }
 
         function updateDistance() {
@@ -514,9 +516,20 @@
             markers.forEach(m => m.remove());
             markers = [];
 
+            const selectedFrom = document.getElementById("fromAirport") ? document.getElementById("fromAirport").value : "";
+            const selectedTo = document.getElementById("toAirport") ? document.getElementById("toAirport").value : "";
+
             locations.forEach(locData => {
                 const airportElement = document.createElement("div");
-                airportElement.innerHTML = "✈️";
+                
+                if (locData.description === selectedFrom) {
+                    airportElement.innerHTML = "🛫";
+                } else if (locData.description === selectedTo) {
+                    airportElement.innerHTML = "🛬";
+                } else {
+                    airportElement.innerHTML = "✈️";
+                }
+
                 airportElement.style.fontSize = "25px";
                 airportElement.style.cursor = "pointer";
 
@@ -760,6 +773,7 @@
 
         document.getElementById("toAirport").addEventListener("change", () => {
             updateDistance();
+            renderMarkers();
         });
 
         document.getElementById("swapButton").addEventListener("click", () => {
