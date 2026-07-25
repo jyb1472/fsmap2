@@ -169,6 +169,27 @@
             z-index: 20;
         }
 
+        .airport-marker .pin-badge {
+            position: absolute;
+            left: 50%;
+            top: -10px;
+            transform: translateX(-50%);
+            font-size: 20px;
+            line-height: 1;
+            pointer-events: none;
+            animation: pinBounce 1s ease-in-out infinite;
+            filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4));
+        }
+
+        @keyframes pinBounce {
+            0%, 100% {
+                transform: translateX(-50%) translateY(0);
+            }
+            50% {
+                transform: translateX(-50%) translateY(-6px);
+            }
+        }
+
         .airport-marker.selected-from {
             filter: drop-shadow(0 0 6px rgba(26, 115, 232, 0.95));
         }
@@ -587,10 +608,10 @@
                 airportElement.classList.add("airport-marker");
 
                 if (locData.description === selectedFrom) {
-                    airportElement.innerHTML = "🛫";
+                    airportElement.innerHTML = '🛫<span class="pin-badge">📍</span>';
                     airportElement.classList.add("selected", "selected-from");
                 } else if (locData.description === selectedTo) {
-                    airportElement.innerHTML = "🛬";
+                    airportElement.innerHTML = '🛬<span class="pin-badge">📍</span>';
                     airportElement.classList.add("selected", "selected-to");
                 } else {
                     airportElement.innerHTML = "✈️";
